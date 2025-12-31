@@ -1,0 +1,262 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New Year Countdown (2026–2035) + Total Hours</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #111827; --text: #e5e7eb; --muted: #9ca3af;
+      --accent: #38bdf8; --brand: #22c55e; --danger: #ef4444; --info: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Noto Sans",Arial; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; }
+    h1 { font-size: clamp(1.6rem,2.5vw,2.4rem); margin: 0 0 1rem; color: var(--accent); }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px; padding: 1.2rem; box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+    }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr; } }
+    label { font-weight: 600; font-size: 0.95rem; color: var(--muted); }
+    select, .toggle {
+      width: 100%; padding: 0.65rem 0.8rem; font-size: 1rem;
+      background: var(--card); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; outline: none;
+    }
+    .small { font-size: 0.85rem; color: var(--muted); }
+    .target { margin-top: 0.5rem; font-size: 0.95rem; color: var(--muted); }
+    .countdown { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.8rem; margin-top: 1rem; }
+    @media (max-width: 640px) { .countdown { grid-template-columns: repeat(2, 1fr); } }
+    .tile {
+      background: #0b1220; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 0.8rem; text-align: center;
+    }
+    .tile .num { font-size: clamp(1.4rem, 4vw, 2.1rem); font-weight: 700; color: var(--brand); }
+    .tile .lab { margin-top: 0.2rem; font-size: 0.9rem; color: var(--muted); }
+    .tile.total .num { color: var(--info); }
+    .status { margin-top: 1rem; font-size: 0.95rem; }
+    .ok { color: var(--brand); }
+    .past { color: var(--danger); }
+    .footer { margin-top: 1.2rem; font-size: 0.9rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(56,189,248,0.12);
+      color: var(--accent); font-size: 0.85rem; margin-left: 0.35rem; }
+    .row { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 700px) { .row { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🎉 New Year Countdown (2026–2035)</h1>
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="year">Select Year</label>
+          <select id="year"></select>
+          <div class="small">
+            Counts down to <strong>January 1, <span id="yearEcho"></span> 00:00:00</strong> in the selected time zone.
+          </div>
+        </div>
+        <div>
+          <label for="zone">Select Time Zone</label>
+          <select id="zone">
+            <option value="Asia/Yangon">Burmese Time Zone</option>
+            <option value="Australia/Brisbane">Australian Time Zone</option>
+            <option value="Asia/Bangkok">Thai Time Zone</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Optional toggle to always show total hours -->
+      <div class="row" style="margin-top: 0.75rem;">
+        <div>
+          <label for="showTotalHours">Display Mode</label>
+          <select id="showTotalHours" class="toggle">
+            <option value="auto" selected>Auto (show total hours for long countdowns)</option>
+            <option value="always">Always show total hours</option>
+            <option value="never">Never show total hours</option>
+          </select>
+          <div class="small">“Total Hours” = cumulative hours left (not limited to 0–23).</div>
+        </div>
+      </div>
+
+      <div class="target" id="targetDesc">Target moment:</div>
+
+      <div class="countdown" aria-live="polite" aria-atomic="true">
+        <div class="tile">
+          <div class="num" id="days">0</div>
+          <div class="lab">Days</div>
+        </div>
+        <div class="tile">
+          <div class="num" id="hours">0</div>
+          <div class="lab">Hours</div>
+        </div>
+        <div class="tile">
+          <div class="num" id="minutes">0</div>
+          <div class="lab">Minutes</div>
+        </div>
+        <div class="tile">
+          <div class="num" id="seconds">0</div>
+          <div class="lab">Seconds</div>
+        </div>
+        <div class="tile total" id="totalHoursTile" style="display:none;">
+          <div class="num" id="totalHours">0</div>
+          <div class="lab">Total Hours</div>
+        </div>
+      </div>
+
+      <div class="status" id="status"></div>
+      <div class="footer">
+        Tip: Switch the year or time zone to see the countdown update instantly.
+        <span class="badge">New</span> Auto “Total Hours” for long countdowns.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Populate year selector dynamically (2026–2035)
+    (function fillYears() {
+      const yearSel = document.getElementById('year');
+      for (let y = 2026; y <= 2035; y++) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = y;
+        yearSel.appendChild(opt);
+      }
+      yearSel.value = '2026';
+      document.getElementById('yearEcho').textContent = yearSel.value;
+    })();
+
+    const dom = {
+      year: document.getElementById('year'),
+      zone: document.getElementById('zone'),
+      showTotalHours: document.getElementById('showTotalHours'),
+      days: document.getElementById('days'),
+      hours: document.getElementById('hours'),
+      minutes: document.getElementById('minutes'),
+      seconds: document.getElementById('seconds'),
+      totalHoursTile: document.getElementById('totalHoursTile'),
+      totalHours: document.getElementById('totalHours'),
+      status: document.getElementById('status'),
+      targetDesc: document.getElementById('targetDesc'),
+      yearEcho: document.getElementById('yearEcho')
+    };
+
+    function makeFormatter(timeZone) {
+      return new Intl.DateTimeFormat(undefined, {
+        timeZone, hour12: false, year: 'numeric', month: 'long', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    // Get UTC millis for Jan 1 00:00:00 in given time zone
+    function targetUtcMillisForJan1Midnight(year, timeZone) {
+      const utcMidnightJan1 = new Date(Date.UTC(year, 0, 1, 0, 0, 0));
+      const fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+      const parts = fmt.formatToParts(utcMidnightJan1);
+      const get = (type) => parts.find(p => p.type === type)?.value ?? '0';
+      const localHour = parseInt(get('hour'), 10);
+      const localMinute = parseInt(get('minute'), 10);
+      const localSecond = parseInt(get('second'), 10);
+      const offsetMinutes = localHour * 60 + localMinute + (localSecond / 60);
+      return utcMidnightJan1.getTime() - Math.round(offsetMinutes * 60_000);
+    }
+
+    function updateTargetDesc(year, timeZone) {
+      const tzLabel = {
+        'Asia/Yangon': 'Burmese Time Zone (Asia/Yangon)',
+        'Australia/Brisbane': 'Australian Time Zone (Australia/Brisbane, AEST)',
+        'Asia/Bangkok': 'Thai Time Zone (Asia/Bangkok)'
+      }[timeZone] || timeZone;
+
+      const targetUtc = targetUtcMillisForJan1Midnight(year, timeZone);
+      const localFmt = makeFormatter(timeZone);
+      const userFmt = new Intl.DateTimeFormat(undefined, {
+        hour12: false, year: 'numeric', month: 'long', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+
+      const targetDateUtc = new Date(targetUtc);
+      const targetLocalStr = localFmt.format(targetDateUtc);
+      const targetUserStr = userFmt.format(targetDateUtc);
+
+      dom.targetDesc.textContent =
+        `Target moment: Jan 01, ${year} 00:00:00 in ${tzLabel}. ` +
+        `(In your local time: ${targetUserStr}; In selected zone: ${targetLocalStr})`;
+    }
+
+    let timerId = null;
+
+    function startCountdown() {
+      const year = parseInt(dom.year.value, 10);
+      const timeZone = dom.zone.value;
+      dom.yearEcho.textContent = String(year);
+      updateTargetDesc(year, timeZone);
+
+      const targetUtc = targetUtcMillisForJan1Midnight(year, timeZone);
+      if (timerId) clearInterval(timerId);
+
+      timerId = setInterval(() => {
+        const now = Date.now();
+        let diff = targetUtc - now;
+
+        if (diff <= 0) {
+          dom.days.textContent = '0';
+          dom.hours.textContent = '0';
+          dom.minutes.textContent = '0';
+          dom.seconds.textContent = '0';
+          dom.totalHours.textContent = '0';
+          dom.totalHoursTile.style.display = 'none';
+          dom.status.innerHTML = `<span class="past">🎆 We are already in ${year} for ${timeZone}!</span>`;
+          return;
+        }
+
+        // Standard breakdown
+        const days = Math.floor(diff / 86_400_000);
+        let remainder = diff % 86_400_000;
+        const hours = Math.floor(remainder / 3_600_000);
+        remainder %= 3_600_000;
+        const minutes = Math.floor(remainder / 60_000);
+        remainder %= 60_000;
+        const seconds = Math.floor(remainder / 1_000);
+
+        // Cumulative (total) hours
+        const totalHours = Math.floor(diff / 3_600_000);
+
+        // Update DOM
+        dom.days.textContent = String(days);
+        dom.hours.textContent = String(hours);
+        dom.minutes.textContent = String(minutes);
+        dom.seconds.textContent = String(seconds);
+        dom.totalHours.textContent = totalHours.toLocaleString();
+
+        // Show/hide Total Hours tile based on mode/threshold
+        const mode = dom.showTotalHours.value; // auto | always | never
+        const LONG_THRESHOLD_DAYS = 7; // change if you want
+        const shouldShow =
+          mode === 'always' ? true :
+          mode === 'never' ? false :
+          days >= LONG_THRESHOLD_DAYS;
+
+        dom.totalHoursTile.style.display = shouldShow ? 'block' : 'none';
+
+        dom.status.innerHTML = `<span class="ok">⏳ Counting down to Jan 01, ${year} in the selected zone.</span>`;
+      }, 250);
+    }
+
+    // Initialize and react to changes
+    startCountdown();
+    dom.year.addEventListener('change', startCountdown);
+    dom.zone.addEventListener('change', startCountdown);
+    dom.showTotalHours.addEventListener('change', startCountdown);
+  </script>
+</body>
+</html>
